@@ -3,6 +3,8 @@ on:
   push:
     branches: [ sculpin-chat ]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     name: Sculpin Chat APK
@@ -37,3 +39,13 @@ jobs:
         with:
           name: Sculpin Chat APK
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish to the "Sculpin Chat (latest)" release
+        if: github.event_name != 'pull_request'
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk Sculpin.apk
+          gh release view sculpin-chat-latest >/dev/null 2>&1 || \
+            gh release create sculpin-chat-latest --prerelease --target "$GITHUB_SHA" \
+              --title "Sculpin Chat (latest)" --notes "Latest Android build of the Sculpin chat app. Tap Sculpin.apk to install."
+          gh release upload sculpin-chat-latest Sculpin.apk --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
