@@ -2,7 +2,7 @@ on: [ push, pull_request ]
 name: Build
 jobs:
   build:
-    name: OpenBubbles APK
+    name: Sculpin Android app
     runs-on: ubuntu-latest
     steps:
       - name: Free Disk Space (Ubuntu)
@@ -64,15 +64,30 @@ jobs:
               cp rustpush/certs/legacy-fairplay/fairplay.crt rustpush/certs/fairplay/$name.crt
           done
 
-      # First run is expected to fail until ffmpeg_kit_flutter_new is fixed.
-      - name: Run Build Script
+      # Sculpin: sign with the permanent key from repo secrets so each new build
+      # installs as an update over the last one. Without the secrets (e.g. pull
+      # requests) the build falls back to debug signing.
+      - name: Set up signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SCULPIN_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SCULPIN_KEYSTORE_PASSWORD }}
         run: |
-          flutter build apk --flavor alpha --debug --target-platform android-arm64
-      
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/sculpin.jks
+            printf 'storeFile=sculpin.jks\nstorePassword=%s\nkeyAlias=sculpin\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            echo "Using the Sculpin signing key"
+          else
+            echo "::warning::Signing key secrets not set; this APK is debug-signed and won't update a key-signed install"
+          fi
+
+      - name: Build Sculpin APK
+        run: |
+          flutter build apk --flavor prod --release --target-platform android-arm64 --build-number ${{ github.run_number }}
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Alpha Debug APK
-          path: build/app/outputs/flutter-apk/app-alpha-debug.apk
+          name: Sculpin Android APK
+          path: build/app/outputs/flutter-apk/app-prod-release.apk
   # MessageSpayce: the APK build above only compiles Android code. This checks the
   # desktop-only Rust (e.g. the OS-keyring keystore key) compiles too.
   desktop-rust:
