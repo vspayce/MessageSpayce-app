@@ -32,8 +32,8 @@ jobs:
             echo "::warning::No signing key secrets; APK is debug-signed (reinstall needed between builds)"
           fi
       - run: flutter pub get
-      - run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number ${{ github.run_number }}
+      - run: flutter build apk --release --target-platform android-arm64 --build-number ${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: Sculpin Chat APK
-          path: build/app/outputs/flutter-apk/*arm64*.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
