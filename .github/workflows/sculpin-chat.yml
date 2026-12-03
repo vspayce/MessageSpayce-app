@@ -1,0 +1,39 @@
+name: Sculpin Chat (Android)
+on:
+  push:
+    branches: [ sculpin-chat ]
+  workflow_dispatch:
+jobs:
+  apk:
+    name: Sculpin Chat APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/free_up_space
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Signing key (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.SCULPIN_CHAT_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SCULPIN_CHAT_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/sculpin-chat.jks
+            printf 'storeFile=../sculpin-chat.jks\nstorePassword=%s\nkeyAlias=sculpin\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            echo "Using the Sculpin Chat signing key"
+          else
+            echo "::warning::No signing key secrets; APK is debug-signed (reinstall needed between builds)"
+          fi
+      - run: flutter pub get
+      - run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sculpin Chat APK
+          path: build/app/outputs/flutter-apk/*arm64*.apk
